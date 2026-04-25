@@ -1,0 +1,18 @@
+{
+  "DotNetProjectDirectory": ".",
+  "AssemblyDirectory": "bin/Release/net8.0",
+  "AssembliesToLoad": [
+    "DotnetEbpf.Core.dll",
+    "IrqCounter.dll"
+  ],
+  "PluginAssembly": "DotnetEbpf.Core.dll",
+  "OutputDirectory": "../.bpf_output",
+  "SingleGeneratedSourceFileName": "irq_counter.bpf.c",
+  "MethodsToTranspile": [
+    "System.Int32 IrqCounter.IrqCounterEbpf::HandleIrqEntry(DotnetEbpf.Core.CTypes/CVoid&)"
+  ],
+  "GlobalsToTranspile": [
+    "System.String IrqCounter.IrqCounterEbpf::License",
+    "DotnetEbpf.Core.Maps.BpfMap IrqCounter.IrqCounterEbpf::IrqEvents"
+  ]
+}

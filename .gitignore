@@ -1,0 +1,13 @@
+# .NET build outputs
+bin/
+obj/
+artifacts/
+
+# BPF build outputs
+.bpf_output/
+
+# Editor / OS
+.idea/
+.vscode/
+*.user
+.DS_Store

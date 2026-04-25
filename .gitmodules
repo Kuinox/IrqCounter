@@ -1,0 +1,3 @@
+[submodule "DotnetEbpf"]
+	path = DotnetEbpf
+	url = https://github.com/Kuinox/DotnetEbpf.git
