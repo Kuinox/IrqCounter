@@ -4,11 +4,11 @@ namespace IrqCounter;
 
 /// <summary>
 /// Loads the eBPF IRQ counter program, attaches it to the irq_handler_entry tracepoint,
-/// and counts IRQ events via the ring buffer. Requires root.
+/// and counts IRQ events per CPU core via the ring buffer. Requires root.
 /// </summary>
 public sealed class IrqCounterService : IDisposable
 {
-    private long _count;
+    private readonly long[] _countsPerCpu;
     private readonly nint _obj;
     private readonly nint _link;
     private readonly nint _rb;
@@ -18,8 +18,12 @@ public sealed class IrqCounterService : IDisposable
     // Delegate must be kept alive for the lifetime of the ring buffer consumer.
     private readonly LibBpf.RingBufferSampleFn _sampleFn;
 
+    public int CpuCount => _countsPerCpu.Length;
+
     public IrqCounterService(string bpfObjectPath)
     {
+        _countsPerCpu = new long[Environment.ProcessorCount];
+
         _obj = LibBpf.BpfObjectOpen(bpfObjectPath);
         if (_obj == 0)
             throw new InvalidOperationException($"bpf_object__open failed for '{bpfObjectPath}'");
@@ -42,9 +46,14 @@ public sealed class IrqCounterService : IDisposable
 
         int mapFd = LibBpf.BpfMapFd(map);
 
-        _sampleFn = (_, _, _) =>
+        _sampleFn = (_, data, _) =>
         {
-            Interlocked.Increment(ref _count);
+            unsafe
+            {
+                uint cpuId = *(uint*)data;
+                if (cpuId < (uint)_countsPerCpu.Length)
+                    Interlocked.Increment(ref _countsPerCpu[cpuId]);
+            }
             return 0;
         };
 
@@ -56,7 +65,15 @@ public sealed class IrqCounterService : IDisposable
         _pollThread.Start();
     }
 
-    public long GetCount() => Interlocked.Read(ref _count);
+    public long GetCount(int cpuId) => Interlocked.Read(ref _countsPerCpu[cpuId]);
+
+    public long GetTotalCount()
+    {
+        long total = 0;
+        for (int i = 0; i < _countsPerCpu.Length; i++)
+            total += Interlocked.Read(ref _countsPerCpu[i]);
+        return total;
+    }
 
     private void PollLoop()
     {

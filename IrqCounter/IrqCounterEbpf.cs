@@ -22,6 +22,7 @@ public static class IrqCounterEbpf
         if (slot == null)
             return 0;
 
+        *slot = BpfUtils.GetSmpProcessorId();
         BpfRingBuffer.Submit(slot, 0);
         return 0;
     }

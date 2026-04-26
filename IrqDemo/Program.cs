@@ -4,20 +4,16 @@ var bpfObjectPath = args.Length > 0 ? args[0] : Path.Combine(AppContext.BaseDire
 
 Console.WriteLine($"Loading BPF object from: {bpfObjectPath}");
 using var counter = new IrqCounterService(bpfObjectPath);
-Console.WriteLine("IRQ counter active. Running CPU-intensive loop. Press Ctrl+C to stop.");
+Console.WriteLine($"IRQ counter active ({counter.CpuCount} CPUs). Running CPU-intensive loop. Press Ctrl+C to stop.");
 
-Console.CancelKeyPress += (_, e) =>
-{
-    e.Cancel = true;
-    Environment.Exit(0);
-};
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; Environment.Exit(0); };
 
+var prevPerCpu = new long[counter.CpuCount];
 long lastPrintTime = Environment.TickCount64;
-long prevCount = 0;
 
 while (true)
 {
-    // CPU-intensive work: compute a sum to keep the CPU busy and trigger IRQs.
+    // CPU-intensive work: keep all cores busy.
     long sum = 0;
     for (long i = 0; i < 50_000_000L; i++)
         sum += i * i;
@@ -26,11 +22,19 @@ while (true)
     long now = Environment.TickCount64;
     if (now - lastPrintTime >= 500)
     {
-        long current = counter.GetCount();
-        long delta = current - prevCount;
         double elapsed = (now - lastPrintTime) / 1000.0;
-        Console.WriteLine($"IRQ count: {current,12}  (+{delta,8} in {elapsed:F2}s  ≈ {delta / elapsed,8:F0}/s)");
-        prevCount = current;
+
+        Console.WriteLine($"--- {DateTime.Now:HH:mm:ss}  elapsed {elapsed:F2}s ---");
+        for (int cpu = 0; cpu < counter.CpuCount; cpu++)
+        {
+            long current = counter.GetCount(cpu);
+            long delta = current - prevPerCpu[cpu];
+            Console.WriteLine($"  CPU {cpu,2}: {current,10} total  +{delta,7} ({delta / elapsed,7:F0}/s)");
+            prevPerCpu[cpu] = current;
+        }
+        long total = counter.GetTotalCount();
+        Console.WriteLine($"  Total: {total,10}");
+
         lastPrintTime = now;
     }
 }
